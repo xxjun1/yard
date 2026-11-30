@@ -1,0 +1,2082 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Royal Hold'em - 친구들과 함께하는 텍사스 홀덤</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <style>
+        :root {
+            --felt-center: #0f4c3a;
+            --felt-edge: #06241b;
+            --rail-wood: #1e293b;
+            --gold-accent: #f59e0b;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* 포커 테이블 펠트 & 레일 스타일 */
+        .poker-table-outer {
+            background: linear-gradient(145deg, #283548, #111827);
+            box-shadow: 
+                0 25px 60px -15px rgba(0, 0, 0, 0.85),
+                inset 0 2px 4px rgba(255, 255, 255, 0.12),
+                0 0 0 6px #0f172a;
+        }
+
+        .poker-table-felt {
+            background: radial-gradient(ellipse at center, var(--felt-center) 0%, var(--felt-edge) 100%);
+            box-shadow: 
+                inset 0 0 50px rgba(0, 0, 0, 0.75),
+                inset 0 0 0 3px rgba(245, 158, 11, 0.25);
+            position: relative;
+        }
+
+        .poker-table-felt::before {
+            content: '';
+            position: absolute;
+            inset: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: inherit;
+            pointer-events: none;
+        }
+
+        /* 플레잉 카드 디자인 & 애니메이션 */
+        .playing-card {
+            background: linear-gradient(180deg, #ffffff 0%, #f1f5f9 100%);
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.1);
+            transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease, opacity 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .playing-card.card-back {
+            background: linear-gradient(135deg, #1e3a8a 0%, #172554 100%);
+            border: 2px solid #e2e8f0;
+        }
+
+        .playing-card.card-back::after {
+            content: '';
+            position: absolute;
+            inset: 3px;
+            border-radius: 4px;
+            background-image: radial-gradient(#3b82f6 1px, transparent 1px);
+            background-size: 6px 6px;
+            opacity: 0.4;
+        }
+
+        .playing-card.winning-card {
+            box-shadow: 0 0 18px 4px rgba(245, 158, 11, 0.85), 0 0 0 2px #fbbf24;
+            transform: translateY(-6px) scale(1.06);
+            z-index: 20;
+        }
+
+        @keyframes dealCard {
+            0% {
+                opacity: 0;
+                transform: translateY(-30px) scale(0.7) rotateY(90deg);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1) rotateY(0deg);
+            }
+        }
+
+        .animate-deal {
+            animation: dealCard 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* 현재 턴 플레이어 글로우 효과 */
+        @keyframes pulseTurn {
+            0%, 100% { box-shadow: 0 0 0 2px #fbbf24, 0 0 16px rgba(251, 191, 36, 0.5); }
+            50% { box-shadow: 0 0 0 3px #f59e0b, 0 0 26px rgba(245, 158, 11, 0.85); }
+        }
+
+        .active-turn-ring {
+            animation: pulseTurn 1.6s infinite ease-in-out;
+        }
+
+        /* 칩 스택 스타일 */
+        .poker-chip {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 2px dashed rgba(255, 255, 255, 0.85);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.6);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 커스텀 슬라이더 */
+        input[type=range].bet-slider {
+            -webkit-appearance: none;
+            background: transparent;
+        }
+        input[type=range].bet-slider::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 4px;
+            background: #334155;
+        }
+        input[type=range].bet-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            background: #f59e0b;
+            border: 2px solid #ffffff;
+            margin-top: -7px;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+        }
+
+        /* 스크롤바 숨김 및 커스텀 */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 10px;
+        }
+
+        /* 플로팅 이모지 애니메이션 */
+        @keyframes floatUpFade {
+            0% { transform: translateY(0) scale(0.6); opacity: 0; }
+            20% { transform: translateY(-10px) scale(1.2); opacity: 1; }
+            80% { transform: translateY(-45px) scale(1); opacity: 1; }
+            100% { transform: translateY(-65px) scale(0.9); opacity: 0; }
+        }
+        .animate-emoji-pop {
+            animation: floatUpFade 2.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between bg-[#090d16] text-slate-100">
+
+    <!-- 상단 토스트 / 알림 메시지 박스 (alert 대신 사용) -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-full max-w-sm px-4"></div>
+
+    <!-- =========================================================
+         1. 로비 화면 (LOBBY VIEW)
+    ========================================================== -->
+    <div id="lobby-view" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-4xl">
+            <!-- 헤더 타이틀 -->
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center gap-3 px-4 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-bold tracking-wider uppercase mb-3">
+                    <i class="fa-solid fa-crown"></i> NO-LIMIT TEXAS HOLD'EM
+                </div>
+                <h1 class="text-4xl sm:text-5xl font-black tracking-tight text-white mb-2">
+                    ROYAL <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 to-emerald-400">HOLD'EM</span>
+                </h1>
+                <p class="text-slate-400 text-sm sm:text-base">친구들과 방 코드로 실시간 대결하거나 스마트 AI 봇과 즉시 플레이하세요.</p>
+            </div>
+
+            <!-- 닉네임 & 연결 상태 바 -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 mb-6 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div class="w-full sm:w-auto flex-1">
+                    <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1.5">플레이어 닉네임</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user-astronaut absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="nickname-input" maxlength="12" placeholder="닉네임 입력 (최대 12자)" 
+                            class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl pl-10 pr-4 py-2.5 text-white font-semibold outline-none transition">
+                    </div>
+                </div>
+                <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                    <div id="connection-badge" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-medium text-slate-400">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse" id="conn-dot"></span>
+                        <span id="conn-text">서버 연결 중...</span>
+                    </div>
+                    <button id="quick-solo-btn" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-950/50 transition flex items-center gap-2 whitespace-nowrap">
+                        <i class="fa-solid fa-robot"></i> AI 즉시 대전
+                    </button>
+                </div>
+            </div>
+
+            <!-- 메인 그리드: 방 만들기 vs 방 참가 / 공개방 -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <!-- 왼쪽: 새 테이블 만들기 (7컬럼) -->
+                <div class="lg:col-span-7 bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-5">
+                            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-plus-circle text-amber-400"></i> 새 테이블 만들기
+                            </h2>
+                            <span class="text-xs text-slate-400">2~6인 테이블</span>
+                        </div>
+
+                        <div class="space-y-4">
+                            <!-- 공개 / 비공개 설정 -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-400 mb-1.5">방 공개 여부</label>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <button type="button" data-privacy="public" class="privacy-btn active-privacy py-2.5 px-3 rounded-xl border border-amber-500 bg-amber-500/15 text-amber-300 font-semibold text-sm flex items-center justify-center gap-2 transition">
+                                        <i class="fa-solid fa-globe"></i> 공개 방 (목록 노출)
+                                    </button>
+                                    <button type="button" data-privacy="private" class="privacy-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200 font-semibold text-sm flex items-center justify-center gap-2 transition">
+                                        <i class="fa-solid fa-lock"></i> 비공개 (코드 초대)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- 시작 칩 & 블라인드 설정 -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-400 mb-1.5">시작 칩 스택 (바이인)</label>
+                                    <select id="setting-stack" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-amber-500">
+                                        <option value="1000">1,000 칩 (단기전)</option>
+                                        <option value="2000" selected>2,000 칩 (표준 100BB)</option>
+                                        <option value="5000">5,000 칩 (딥스택)</option>
+                                        <option value="10000">10,000 칩 (하이롤러)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-400 mb-1.5">블라인드 레벨 (SB / BB)</label>
+                                    <select id="setting-blinds" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white outline-none focus:border-amber-500">
+                                        <option value="5">5 / 10</option>
+                                        <option value="10" selected>10 / 20</option>
+                                        <option value="25">25 / 50</option>
+                                        <option value="50">50 / 100</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- AI 봇 자동 채우기 옵션 -->
+                            <div class="flex items-center justify-between bg-slate-950/80 border border-slate-800 rounded-xl p-3.5">
+                                <div>
+                                    <div class="text-sm font-semibold text-slate-200">스마트 AI 봇으로 빈자리 채우기</div>
+                                    <div class="text-xs text-slate-400">생성 즉시 AI 봇 3명을 추가해 바로 시작할 수 있습니다.</div>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="setting-fill-bots" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button id="create-room-btn" class="mt-6 w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black text-base shadow-lg shadow-amber-950/40 transition flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-spade"></i> 방 생성 및 입장하기
+                    </button>
+                </div>
+
+                <!-- 오른쪽: 방 코드 입장 & 공개 방 목록 (5컬럼) -->
+                <div class="lg:col-span-5 flex flex-col gap-6">
+                    <!-- 4자리 코드로 참가 -->
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                        <h2 class="text-base font-bold text-white flex items-center gap-2 mb-3">
+                            <i class="fa-solid fa-key text-emerald-400"></i> 4자리 방 코드로 참가
+                        </h2>
+                        <div class="flex gap-2">
+                            <input type="text" id="join-code-input" maxlength="4" placeholder="예: 4829" inputmode="numeric"
+                                class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-4 py-2.5 text-center font-mono-num text-xl font-bold tracking-[0.35em] text-white uppercase outline-none">
+                            <button id="join-code-btn" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm whitespace-nowrap transition">
+                                입장
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 활성 공개 방 목록 -->
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-xl flex-1 flex flex-col">
+                        <div class="flex items-center justify-between mb-3">
+                            <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-door-open text-sky-400"></i> 공개 테이블 목록
+                            </h2>
+                            <span id="public-room-count" class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-semibold">0개 활성</span>
+                        </div>
+                        <div id="public-rooms-list" class="space-y-2.5 max-h-56 overflow-y-auto custom-scroll flex-1 pr-1">
+                            <div class="text-center py-8 text-slate-500 text-xs">
+                                현재 열린 공개 테이블이 없습니다.<br>새 테이블을 만들어 친구를 초대해보세요!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         2. 게임 테이블 화면 (GAME VIEW)
+    ========================================================== -->
+    <div id="game-view" class="hidden flex-1 flex flex-col h-screen max-h-screen overflow-hidden">
+        
+        <!-- 상단 내비게이션 / 방 정보 바 -->
+        <header class="bg-slate-950/90 border-b border-slate-800/80 px-3 sm:px-6 py-2.5 flex items-center justify-between z-30 shrink-0">
+            <div class="flex items-center gap-2.5 sm:gap-4">
+                <button id="leave-room-btn" class="p-2 rounded-lg bg-slate-900 hover:bg-rose-950/60 text-slate-400 hover:text-rose-400 border border-slate-800 transition" title="로비로 나가기">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                </button>
+                
+                <!-- 방 코드 복사 배지 -->
+                <button id="copy-code-btn" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 transition group">
+                    <span class="text-xs text-slate-400">방 코드</span>
+                    <span id="header-room-code" class="font-mono-num font-bold text-amber-400 tracking-widest text-sm sm:text-base">----</span>
+                    <i class="fa-regular fa-copy text-xs text-slate-400 group-hover:text-white"></i>
+                </button>
+
+                <!-- 블라인드 정보 -->
+                <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+                    <span class="text-slate-400">블라인드</span>
+                    <span id="header-blinds" class="font-mono-num font-bold text-slate-200">10 / 20</span>
+                </div>
+            </div>
+
+            <!-- 우측 컨트롤: AI 봇 관리, 사운드, 채팅 토글 -->
+            <div class="flex items-center gap-2">
+                <button id="add-bot-btn" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-bold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-robot"></i> <span class="hidden sm:inline">AI 봇 추가</span>
+                </button>
+                <button id="rebuy-btn" class="hidden px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-bold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-coins"></i> 칩 리바이
+                </button>
+                <button id="sound-toggle-btn" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 transition" title="효과음 켜기/끄기">
+                    <i class="fa-solid fa-volume-high" id="sound-icon"></i>
+                </button>
+                <button id="chat-toggle-btn" class="relative p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 transition" title="채팅 및 로그">
+                    <i class="fa-solid fa-comments"></i>
+                    <span id="chat-unread-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 메인 게임 영역 + 채팅 드로어 -->
+        <div class="flex-1 flex relative overflow-hidden">
+            
+            <!-- 포커 테이블 스테이지 -->
+            <main class="flex-1 flex flex-col items-center justify-center p-2 sm:p-6 relative overflow-hidden">
+                
+                <!-- 6인 포커 테이블 컨테이너 -->
+                <div class="relative w-full max-w-4xl aspect-[16/10] sm:aspect-[16/9] max-h-[62vh] flex items-center justify-center my-auto">
+                    
+                    <!-- 외곽 나무/다크 레일 & 내부 에메랄드 펠트 -->
+                    <div class="poker-table-outer w-[92%] h-[82%] rounded-[100px] sm:rounded-[160px] p-2.5 sm:p-4 flex items-center justify-center">
+                        <div class="poker-table-felt w-full h-full rounded-[90px] sm:rounded-[145px] flex flex-col items-center justify-center px-4">
+                            
+                            <!-- 상단 스테이지 상태 & 팟 디스플레이 -->
+                            <div class="flex flex-col items-center mb-2 sm:mb-3 z-10">
+                                <div id="stage-badge" class="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-emerald-300/80 mb-1">
+                                    WAITING FOR PLAYERS
+                                </div>
+                                <div class="flex items-center gap-2 bg-slate-950/75 backdrop-blur-sm border border-amber-500/30 px-3.5 py-1 rounded-full shadow-lg">
+                                    <span class="poker-chip bg-amber-500"></span>
+                                    <span class="text-xs text-slate-300 font-semibold">POT</span>
+                                    <span id="pot-amount" class="font-mono-num font-black text-amber-400 text-sm sm:text-base">0</span>
+                                </div>
+                            </div>
+
+                            <!-- 커뮤니티 카드 5장 영역 -->
+                            <div id="community-cards" class="flex items-center justify-center gap-1.5 sm:gap-2.5 min-h-[58px] sm:min-h-[84px] z-10">
+                                <!-- 카드 슬롯 플레이스홀더 -->
+                                <div class="w-10 h-14 sm:w-14 sm:h-20 rounded-lg border border-white/10 bg-black/20"></div>
+                                <div class="w-10 h-14 sm:w-14 sm:h-20 rounded-lg border border-white/10 bg-black/20"></div>
+                                <div class="w-10 h-14 sm:w-14 sm:h-20 rounded-lg border border-white/10 bg-black/20"></div>
+                                <div class="w-10 h-14 sm:w-14 sm:h-20 rounded-lg border border-white/10 bg-black/20"></div>
+                                <div class="w-10 h-14 sm:w-14 sm:h-20 rounded-lg border border-white/10 bg-black/20"></div>
+                            </div>
+
+                            <!-- 쇼다운 승자 발표 / 다음 라운드 카운트다운 배너 -->
+                            <div id="table-center-banner" class="mt-2 sm:mt-3 min-h-[28px] flex items-center justify-center z-20">
+                                <button id="start-game-btn" class="hidden px-5 py-2 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-black/50 transition transform hover:scale-105">
+                                    <i class="fa-solid fa-play mr-1"></i> 게임 시작하기
+                                </button>
+                                <div id="winner-banner" class="hidden px-4 py-1.5 rounded-full bg-slate-950/90 border border-amber-400 text-amber-300 text-xs sm:text-sm font-bold shadow-xl text-center"></div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- 6개 좌석 컨테이너 (상대적 좌표 배치) -->
+                    <div id="seats-layer" class="absolute inset-0 pointer-events-none">
+                        <!-- Seat 0: 하단 중앙 (나 / Local Player 기준 회전 배치됨) -->
+                        <div id="seat-0" class="seat-slot absolute bottom-[-12px] sm:bottom-[-18px] left-1/2 -translate-x-1/2 pointer-events-auto"></div>
+                        <!-- Seat 1: 좌측 하단 -->
+                        <div id="seat-1" class="seat-slot absolute bottom-[14%] left-[1%] sm:left-[2%] pointer-events-auto"></div>
+                        <!-- Seat 2: 좌측 상단 -->
+                        <div id="seat-2" class="seat-slot absolute top-[12%] left-[1%] sm:left-[2%] pointer-events-auto"></div>
+                        <!-- Seat 3: 상단 중앙 -->
+                        <div id="seat-3" class="seat-slot absolute top-[-14px] sm:top-[-18px] left-1/2 -translate-x-1/2 pointer-events-auto"></div>
+                        <!-- Seat 4: 우측 상단 -->
+                        <div id="seat-4" class="seat-slot absolute top-[12%] right-[1%] sm:right-[2%] pointer-events-auto"></div>
+                        <!-- Seat 5: 우측 하단 -->
+                        <div id="seat-5" class="seat-slot absolute bottom-[14%] right-[1%] sm:right-[2%] pointer-events-auto"></div>
+                    </div>
+                </div>
+
+                <!-- 내 현재 핸드 족보 인디케이터 & 빠른 이모지 바 -->
+                <div class="w-full max-w-3xl flex items-center justify-between px-2 mt-2 sm:mt-4 z-20">
+                    <div id="my-hand-rank-badge" class="px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700/80 text-xs sm:text-sm font-bold text-emerald-400 flex items-center gap-2 shadow">
+                        <i class="fa-solid fa-cards"></i>
+                        <span id="my-hand-rank-text">대기 중</span>
+                    </div>
+
+                    <!-- 빠른 이모지 리액션 -->
+                    <div class="flex items-center gap-1 sm:gap-1.5 bg-slate-900/90 border border-slate-800 px-2 py-1 rounded-full">
+                        <button class="emoji-react-btn hover:scale-125 transition text-base sm:text-lg px-1" data-emoji="👍">👍</button>
+                        <button class="emoji-react-btn hover:scale-125 transition text-base sm:text-lg px-1" data-emoji="🔥">🔥</button>
+                        <button class="emoji-react-btn hover:scale-125 transition text-base sm:text-lg px-1" data-emoji="😂">😂</button>
+                        <button class="emoji-react-btn hover:scale-125 transition text-base sm:text-lg px-1" data-emoji="😱">😱</button>
+                        <button class="emoji-react-btn hover:scale-125 transition text-base sm:text-lg px-1" data-emoji="💸">💸</button>
+                    </div>
+                </div>
+
+            </main>
+
+            <!-- 우측 라이브 채팅 & 액션 로그 드로어 -->
+            <aside id="chat-drawer" class="hidden md:flex flex-col w-80 bg-slate-950/95 border-l border-slate-800 z-30 shrink-0">
+                <div class="p-3 border-b border-slate-800 flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-400"></i> 테이블 로그 & 채팅
+                    </span>
+                    <button id="close-chat-mobile" class="md:hidden text-slate-400 hover:text-white p-1">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                
+                <div id="chat-messages" class="flex-1 p-3 overflow-y-auto custom-scroll space-y-2 text-xs">
+                    <!-- 채팅 및 시스템 로그 메시지 -->
+                </div>
+
+                <form id="chat-form" class="p-2.5 border-t border-slate-800 flex gap-2 bg-slate-900/50">
+                    <input type="text" id="chat-input" maxlength="80" placeholder="메시지 입력..." 
+                        class="flex-1 bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-lg px-3 py-2 text-xs text-white outline-none">
+                    <button type="submit" class="px-3 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition">
+                        전송
+                    </button>
+                </form>
+            </aside>
+        </div>
+
+        <!-- 하단 베팅 액션 컨트롤 바 -->
+        <footer id="action-controls-bar" class="bg-slate-950 border-t border-slate-800/90 px-3 sm:px-6 py-2.5 sm:py-3 z-30 shrink-0">
+            <div class="max-w-3xl mx-auto">
+                <!-- 내 턴일 때 활성화되는 컨트롤 -->
+                <div id="active-bet-controls" class="hidden flex-col gap-2.5">
+                    <!-- 레이즈 금액 슬라이더 & 프리셋 버튼 -->
+                    <div id="raise-panel" class="flex flex-col sm:flex-row items-center gap-2 bg-slate-900/90 border border-slate-800 rounded-xl p-2">
+                        <div class="flex items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-start">
+                            <button type="button" data-preset="min" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">MIN</button>
+                            <button type="button" data-preset="half" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">1/2 POT</button>
+                            <button type="button" data-preset="pot" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">POT</button>
+                            <button type="button" data-preset="allin" class="preset-btn px-2.5 py-1 rounded-lg bg-rose-950 hover:bg-rose-900 text-xs font-bold text-rose-300 border border-rose-800/50">ALL-IN</button>
+                        </div>
+                        <div class="flex items-center gap-3 flex-1 w-full px-1">
+                            <input type="range" id="raise-slider" class="bet-slider flex-1" min="20" max="2000" step="10" value="40">
+                            <div class="bg-slate-950 border border-amber-500/40 rounded-lg px-2.5 py-1 min-w-[76px] text-right">
+                                <span id="raise-amount-display" class="font-mono-num font-bold text-amber-400 text-xs sm:text-sm">40</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 메인 액션 버튼: Fold / Check-Call / Raise -->
+                    <div class="grid grid-cols-3 gap-2 sm:gap-3">
+                        <button id="btn-fold" class="py-2.5 sm:py-3 rounded-xl bg-slate-800 hover:bg-rose-950/80 border border-slate-700 hover:border-rose-700 text-slate-200 hover:text-rose-300 font-extrabold text-xs sm:text-sm transition flex flex-col items-center justify-center">
+                            <span>FOLD</span>
+                            <span class="text-[10px] font-normal text-slate-400">포기</span>
+                        </button>
+                        
+                        <button id="btn-call" class="py-2.5 sm:py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm shadow-lg shadow-emerald-950/50 transition flex flex-col items-center justify-center">
+                            <span id="btn-call-label">CHECK</span>
+                            <span id="btn-call-sub" class="font-mono-num text-[11px] font-bold text-emerald-100">0</span>
+                        </button>
+
+                        <button id="btn-raise" class="py-2.5 sm:py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg shadow-amber-950/50 transition flex flex-col items-center justify-center">
+                            <span id="btn-raise-label">RAISE TO</span>
+                            <span id="btn-raise-sub" class="font-mono-num text-[11px] font-extrabold text-slate-900">40</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 내 턴이 아닐 때 대기 메시지 -->
+                <div id="waiting-turn-bar" class="py-3 text-center text-xs sm:text-sm text-slate-400 font-medium flex items-center justify-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span id="waiting-turn-text">게임 시작을 기다리고 있습니다...</span>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- =========================================================
+         JAVASCRIPT: FIREBASE SYNC + POKER ENGINE + 7-CARD EVALUATOR
+    ========================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ---------------------------------------------------------
+        // 1. 사운드 이펙트 엔진 (Web Audio API 합성음 - 외부 URL 불필요)
+        // ---------------------------------------------------------
+        class SoundFX {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            play(type) {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.ctx.state === 'suspended') this.ctx.resume();
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    if (type === 'card') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(520, now);
+                        osc.frequency.exponentialRampToValueAtTime(180, now + 0.06);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                        osc.start(now);
+                        osc.stop(now + 0.06);
+                    } else if (type === 'chip') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(1400, now);
+                        osc.frequency.exponentialRampToValueAtTime(2200, now + 0.07);
+                        gain.gain.setValueAtTime(0.15, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+                        osc.start(now);
+                        osc.stop(now + 0.08);
+                    } else if (type === 'turn') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(660, now);
+                        osc.frequency.setValueAtTime(880, now + 0.1);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                        osc.start(now);
+                        osc.stop(now + 0.22);
+                    } else if (type === 'win') {
+                        [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                            const o = this.ctx.createOscillator();
+                            const g = this.ctx.createGain();
+                            o.connect(g);
+                            g.connect(this.ctx.destination);
+                            o.type = 'triangle';
+                            o.frequency.setValueAtTime(freq, now + i * 0.08);
+                            g.gain.setValueAtTime(0.14, now + i * 0.08);
+                            g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.08 + 0.35);
+                            o.start(now + i * 0.08);
+                            o.stop(now + i * 0.08 + 0.35);
+                        });
+                    } else if (type === 'fold') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(260, now);
+                        osc.frequency.exponentialRampToValueAtTime(130, now + 0.12);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                        osc.start(now);
+                        osc.stop(now + 0.12);
+                    }
+                } catch (e) {}
+            }
+        }
+        const sfx = new SoundFX();
+
+        // ---------------------------------------------------------
+        // 2. 토스트 메시지 유틸리티 (alert 대체)
+        // ---------------------------------------------------------
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-900/95 border-slate-700 text-slate-100',
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+                warning: 'bg-amber-950/95 border-amber-500/50 text-amber-200'
+            };
+            el.className = `${colors[type] || colors.info} border px-4 py-2.5 rounded-xl shadow-2xl text-xs sm:text-sm font-semibold text-center backdrop-blur-md transition-all duration-300 transform translate-y-0`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-10px)';
+                setTimeout(() => el.remove(), 300);
+            }, 2800);
+        }
+
+        // ---------------------------------------------------------
+        // 3. 7장 텍사스 홀덤 족보 판별 엔진 (Royal Flush ~ High Card)
+        // ---------------------------------------------------------
+        const SUITS = ['s', 'h', 'd', 'c'];
+        const SUIT_SYMBOLS = { s: '♠', h: '♥', d: '♦', c: '♣' };
+        const RANK_LABELS = { 2:'2', 3:'3', 4:'4', 5:'5', 6:'6', 7:'7', 8:'8', 9:'9', 10:'10', 11:'J', 12:'Q', 13:'K', 14:'A' };
+        const HAND_NAMES_KO = [
+            '하이 카드 (High Card)',
+            '원 페어 (One Pair)',
+            '투 페어 (Two Pair)',
+            '트리플 (Three of a Kind)',
+            '스트레이트 (Straight)',
+            '플러시 (Flush)',
+            '풀 하우스 (Full House)',
+            '포카드 (Four of a Kind)',
+            '스트레이트 플러시 (Straight Flush)',
+            '로열 플러시 (Royal Flush)'
+        ];
+
+        function createShuffledDeck() {
+            const deck = [];
+            for (const s of SUITS) {
+                for (let r = 2; r <= 14; r++) {
+                    deck.push({ r, s, code: `${r}${s}` });
+                }
+            }
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        // 5장 조합 점수 계산
+        function evaluate5Cards(cards) {
+            const sorted = [...cards].sort((a, b) => b.r - a.r);
+            const ranks = sorted.map(c => c.r);
+            const isFlush = sorted.every(c => c.s === sorted[0].s);
+
+            let isStraight = false;
+            let straightHigh = 0;
+            const uniqueRanks = [...new Set(ranks)];
+            if (uniqueRanks.length === 5) {
+                if (uniqueRanks[0] - uniqueRanks[4] === 4) {
+                    isStraight = true;
+                    straightHigh = uniqueRanks[0];
+                } else if (uniqueRanks[0] === 14 && uniqueRanks[1] === 5 && uniqueRanks[4] === 2) {
+                    isStraight = true;
+                    straightHigh = 5; // A-2-3-4-5 백스트레이트
+                }
+            }
+
+            const counts = {};
+            for (const r of ranks) counts[r] = (counts[r] || 0) + 1;
+            const groups = Object.entries(counts)
+                .map(([r, cnt]) => ({ r: Number(r), cnt }))
+                .sort((a, b) => b.cnt - a.cnt || b.r - a.r);
+
+            let category = 0;
+            let tieBreakers = [];
+
+            if (isStraight && isFlush) {
+                category = straightHigh === 14 ? 9 : 8;
+                tieBreakers = [straightHigh];
+            } else if (groups[0].cnt === 4) {
+                category = 7;
+                tieBreakers = [groups[0].r, groups[1].r];
+            } else if (groups[0].cnt === 3 && groups[1].cnt === 2) {
+                category = 6;
+                tieBreakers = [groups[0].r, groups[1].r];
+            } else if (isFlush) {
+                category = 5;
+                tieBreakers = ranks;
+            } else if (isStraight) {
+                category = 4;
+                tieBreakers = [straightHigh];
+            } else if (groups[0].cnt === 3) {
+                category = 3;
+                tieBreakers = [groups[0].r, ...groups.slice(1).map(g => g.r)];
+            } else if (groups[0].cnt === 2 && groups[1].cnt === 2) {
+                category = 2;
+                tieBreakers = [groups[0].r, groups[1].r, groups[2].r];
+            } else if (groups[0].cnt === 2) {
+                category = 1;
+                tieBreakers = [groups[0].r, ...groups.slice(1).map(g => g.r)];
+            } else {
+                category = 0;
+                tieBreakers = ranks;
+            }
+
+            // 단일 비교 가능 정수 점수 생성
+            let score = category * Math.pow(15, 5);
+            for (let i = 0; i < tieBreakers.length; i++) {
+                score += tieBreakers[i] * Math.pow(15, 4 - i);
+            }
+
+            return {
+                category,
+                score,
+                name: HAND_NAMES_KO[category],
+                bestCards: sorted
+            };
+        }
+
+        // 최대 7장 중 최고의 5장 핸드 탐색
+        function evaluateBestHand(cards) {
+            if (!cards || cards.length === 0) return { category: -1, score: 0, name: '대기 중', bestCards: [] };
+            if (cards.length < 5) {
+                // 프리플랍 2장일 때 간단한 인디케이터 표시
+                if (cards.length === 2) {
+                    const isPair = cards[0].r === cards[1].r;
+                    const high = Math.max(cards[0].r, cards[1].r);
+                    return {
+                        category: isPair ? 1 : 0,
+                        score: 0,
+                        name: isPair ? `포켓 ${RANK_LABELS[high]} 원 페어` : `${RANK_LABELS[high]} 하이 카드`,
+                        bestCards: cards
+                    };
+                }
+                return { category: 0, score: 0, name: '패 확인 중', bestCards: cards };
+            }
+
+            let best = null;
+            const n = cards.length;
+            for (let i = 0; i < n - 4; i++) {
+                for (let j = i + 1; j < n - 3; j++) {
+                    for (let k = j + 1; k < n - 2; k++) {
+                        for (let l = k + 1; l < n - 1; l++) {
+                            for (let m = l + 1; m < n; m++) {
+                                const res = evaluate5Cards([cards[i], cards[j], cards[k], cards[l], cards[m]]);
+                                if (!best || res.score > best.score) {
+                                    best = res;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return best;
+        }
+
+        // ---------------------------------------------------------
+        // 4. FIREBASE / FIRESTORE 멀티플레이어 동기화 초기화
+        // ---------------------------------------------------------
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let useOfflineLocalMode = false;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'royal-holdem-app';
+
+        // 로컬 메모리 폴백 저장소 (Firebase 미설정 환경에서도 완벽 작동)
+        const localRoomsStore = {};
+        let localRoomListeners = [];
+
+        async function initBackend() {
+            const connDot = document.getElementById('conn-dot');
+            const connText = document.getElementById('conn-text');
+
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    currentUser = auth.currentUser;
+                    connDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                    connText.textContent = '실시간 멀티플레이어 연결됨';
+                    subscribePublicRooms();
+                } else {
+                    throw new Error('No Firebase Config');
+                }
+            } catch (err) {
+                // 단독 HTML 실행 환경 등에서는 로컬 실시간 시뮬레이션 모드로 매끄럽게 동작
+                useOfflineLocalMode = true;
+                currentUser = { uid: 'player_' + Math.random().toString(36).substring(2, 9) };
+                connDot.className = 'w-2 h-2 rounded-full bg-sky-400';
+                connText.textContent = '로컬 / AI 대전 모드 준비됨';
+            }
+        }
+
+        // Firestore 헬퍼 함수 (규칙 준수: /artifacts/{appId}/public/data/poker_rooms)
+        function getRoomDocRef(roomCode) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'poker_rooms', roomCode);
+        }
+        function getRoomsCollectionRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'poker_rooms');
+        }
+
+        async function saveRoomState(roomCode, data) {
+            data.updatedAt = Date.now();
+            if (useOfflineLocalMode) {
+                localRoomsStore[roomCode] = JSON.parse(JSON.stringify(data));
+                localRoomListeners.forEach(fn => fn(localRoomsStore[roomCode]));
+                return;
+            }
+            if (!currentUser) return;
+            await setDoc(getRoomDocRef(roomCode), data);
+        }
+
+        async function fetchRoomState(roomCode) {
+            if (useOfflineLocalMode) {
+                return localRoomsStore[roomCode] ? JSON.parse(JSON.stringify(localRoomsStore[roomCode])) : null;
+            }
+            if (!currentUser) return null;
+            const snap = await getDoc(getRoomDocRef(roomCode));
+            return snap.exists() ? snap.data() : null;
+        }
+
+        function subscribePublicRooms() {
+            if (useOfflineLocalMode || !currentUser) return;
+            onSnapshot(getRoomsCollectionRef(), (snapshot) => {
+                const rooms = [];
+                const now = Date.now();
+                snapshot.forEach(docSnap => {
+                    const r = docSnap.data();
+                    // 2시간 이내 활성 공개 방만 표시
+                    if (r && r.isPublic && r.players && r.players.length > 0 && (now - (r.updatedAt || 0) < 7200000)) {
+                        rooms.push(r);
+                    }
+                });
+                rooms.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                renderPublicRoomsList(rooms);
+            }, (err) => {
+                console.warn('Public rooms sync warning:', err);
+            });
+        }
+
+        function renderPublicRoomsList(rooms) {
+            const listEl = document.getElementById('public-rooms-list');
+            const countEl = document.getElementById('public-room-count');
+            countEl.textContent = `${rooms.length}개 활성`;
+
+            if (rooms.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-8 text-slate-500 text-xs">현재 열린 공개 테이블이 없습니다.<br>새 테이블을 만들어 친구를 초대해보세요!</div>`;
+                return;
+            }
+
+            listEl.innerHTML = rooms.map(r => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950/90 border border-slate-800 hover:border-slate-700 transition">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono-num font-bold text-amber-400 text-sm">#${r.code}</span>
+                            <span class="text-xs text-slate-300 font-semibold">${escapeHtml(r.hostName)}의 테이블</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">
+                            블라인드 ${r.smallBlind}/${r.bigBlind} · 시작 ${r.startingChips.toLocaleString()}칩
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2.5">
+                        <span class="text-xs font-mono-num text-slate-300 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">
+                            <i class="fa-solid fa-users text-slate-400 mr-1"></i>${r.players.length}/6
+                        </span>
+                        <button onclick="window.joinRoomByCode('${r.code}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                            참가
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ---------------------------------------------------------
+        // 5. 애플리케이션 상태 및 게임 엔진
+        // ---------------------------------------------------------
+        let activeRoomCode = null;
+        let roomUnsubscribe = null;
+        let currentRoomData = null;
+        let selectedPrivacy = 'public';
+        let botTimer = null;
+        let nextRoundTimer = null;
+        let lastLogCount = 0;
+        let lastTurnId = null;
+
+        const BOT_NAMES = ['알파고', '포커페이스', '블러핑장인', '올인왕', '에이스킹', '샤크봇'];
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
+        function getNickname() {
+            const input = document.getElementById('nickname-input');
+            let val = input.value.trim();
+            if (!val) {
+                val = '플레이어' + Math.floor(100 + Math.random() * 900);
+                input.value = val;
+            }
+            return val;
+        }
+
+        // 로비 UI 이벤트 바인딩
+        document.querySelectorAll('.privacy-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                selectedPrivacy = btn.dataset.privacy;
+                document.querySelectorAll('.privacy-btn').forEach(b => {
+                    b.className = 'privacy-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200 font-semibold text-sm flex items-center justify-center gap-2 transition';
+                });
+                btn.className = 'privacy-btn py-2.5 px-3 rounded-xl border border-amber-500 bg-amber-500/15 text-amber-300 font-semibold text-sm flex items-center justify-center gap-2 transition';
+            });
+        });
+
+        // 방 생성
+        async function createNewRoom(forceBots = false) {
+            if (!currentUser) {
+                showToast('서버 연결을 초기화 중입니다. 잠시만 기다려주세요.', 'warning');
+                return;
+            }
+            const nickname = getNickname();
+            const startingChips = parseInt(document.getElementById('setting-stack').value, 10);
+            const smallBlind = parseInt(document.getElementById('setting-blinds').value, 10);
+            const bigBlind = smallBlind * 2;
+            const fillBots = forceBots || document.getElementById('setting-fill-bots').checked;
+
+            // 중복되지 않는 4자리 방 코드 생성
+            let code = '';
+            for (let attempt = 0; attempt < 10; attempt++) {
+                code = String(Math.floor(1000 + Math.random() * 9000));
+                const existing = await fetchRoomState(code);
+                if (!existing) break;
+            }
+
+            const players = [{
+                id: currentUser.uid,
+                name: nickname,
+                seat: 0,
+                chips: startingChips,
+                bet: 0,
+                totalHandBet: 0,
+                cards: [],
+                folded: false,
+                allIn: false,
+                acted: false,
+                isBot: false,
+                lastAction: '',
+                emoji: null,
+                emojiTime: 0
+            }];
+
+            if (fillBots) {
+                const shuffledBotNames = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+                for (let i = 1; i <= 3; i++) {
+                    players.push({
+                        id: `bot_${i}_${Date.now()}`,
+                        name: `🤖 ${shuffledBotNames[i - 1]}`,
+                        seat: i,
+                        chips: startingChips,
+                        bet: 0,
+                        totalHandBet: 0,
+                        cards: [],
+                        folded: false,
+                        allIn: false,
+                        acted: false,
+                        isBot: true,
+                        lastAction: '',
+                        emoji: null,
+                        emojiTime: 0
+                    });
+                }
+            }
+
+            const roomData = {
+                code,
+                hostId: currentUser.uid,
+                hostName: nickname,
+                isPublic: forceBots ? false : (selectedPrivacy === 'public'),
+                startingChips,
+                smallBlind,
+                bigBlind,
+                stage: 'waiting', // waiting, preflop, flop, turn, river, showdown
+                pot: 0,
+                currentBet: 0,
+                minRaise: bigBlind,
+                dealerSeat: 0,
+                turnPlayerId: null,
+                deck: [],
+                communityCards: [],
+                players,
+                winners: [],
+                nextRoundAt: 0,
+                logs: [
+                    { type: 'system', text: `${nickname}님이 테이블(#${code})을 개설했습니다.`, time: Date.now() }
+                ],
+                updatedAt: Date.now()
+            };
+
+            await saveRoomState(code, roomData);
+            enterRoom(code);
+
+            // 즉시 AI 대전이면 바로 첫 핸드 시작
+            if (forceBots) {
+                setTimeout(() => startNewHand(code), 400);
+            }
+        }
+
+        // 방 코드로 입장
+        window.joinRoomByCode = async function(rawCode) {
+            if (!currentUser) return;
+            const code = String(rawCode || '').trim();
+            if (!/^\d{4}$/.test(code)) {
+                showToast('4자리 숫자 방 코드를 입력해주세요.', 'error');
+                return;
+            }
+
+            const room = await fetchRoomState(code);
+            if (!room) {
+                showToast(`방 코드 #${code}를 찾을 수 없습니다.`, 'error');
+                return;
+            }
+
+            const existingPlayer = room.players.find(p => p.id === currentUser.uid);
+            if (!existingPlayer) {
+                if (room.players.length >= 6) {
+                    showToast('테이블 정원(6명)이 가득 찼습니다.', 'error');
+                    return;
+                }
+                const occupiedSeats = new Set(room.players.map(p => p.seat));
+                let freeSeat = 0;
+                while (occupiedSeats.has(freeSeat) && freeSeat < 6) freeSeat++;
+
+                const nickname = getNickname();
+                const isMidHand = room.stage !== 'waiting' && room.stage !== 'showdown';
+
+                room.players.push({
+                    id: currentUser.uid,
+                    name: nickname,
+                    seat: freeSeat,
+                    chips: room.startingChips,
+                    bet: 0,
+                    totalHandBet: 0,
+                    cards: [],
+                    folded: isMidHand, // 진행 중 입장 시 다음 핸드부터 참여
+                    allIn: false,
+                    acted: isMidHand,
+                    isBot: false,
+                    lastAction: isMidHand ? '다음 판 대기' : '',
+                    emoji: null,
+                    emojiTime: 0
+                });
+
+                room.logs.push({
+                    type: 'system',
+                    text: `${nickname}님이 테이블에 입장했습니다.`,
+                    time: Date.now()
+                });
+                if (room.logs.length > 50) room.logs = room.logs.slice(-50);
+
+                await saveRoomState(code, room);
+            }
+
+            enterRoom(code);
+        };
+
+        document.getElementById('create-room-btn').addEventListener('click', () => createNewRoom(false));
+        document.getElementById('quick-solo-btn').addEventListener('click', () => createNewRoom(true));
+        document.getElementById('join-code-btn').addEventListener('click', () => {
+            window.joinRoomByCode(document.getElementById('join-code-input').value);
+        });
+        document.getElementById('join-code-input').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') window.joinRoomByCode(e.target.value);
+        });
+
+        // 방 입장 및 실시간 구독 시작
+        function enterRoom(code) {
+            activeRoomCode = code;
+            lastLogCount = 0;
+            lastTurnId = null;
+
+            document.getElementById('lobby-view').classList.add('hidden');
+            document.getElementById('game-view').classList.remove('hidden');
+            document.getElementById('header-room-code').textContent = code;
+
+            if (roomUnsubscribe) {
+                roomUnsubscribe();
+                roomUnsubscribe = null;
+            }
+
+            if (useOfflineLocalMode) {
+                const handler = (data) => {
+                    if (data && data.code === code) onRoomUpdated(data);
+                };
+                localRoomListeners.push(handler);
+                roomUnsubscribe = () => {
+                    localRoomListeners = localRoomListeners.filter(fn => fn !== handler);
+                };
+                onRoomUpdated(localRoomsStore[code]);
+            } else {
+                roomUnsubscribe = onSnapshot(getRoomDocRef(code), (snap) => {
+                    if (!snap.exists()) {
+                        showToast('방이 종료되었습니다.', 'info');
+                        leaveRoom();
+                        return;
+                    }
+                    onRoomUpdated(snap.data());
+                }, (err) => {
+                    console.error('Room snapshot error:', err);
+                });
+            }
+        }
+
+        // 방 나가기
+        async function leaveRoom() {
+            clearTimeout(botTimer);
+            clearTimeout(nextRoundTimer);
+
+            if (activeRoomCode && currentUser) {
+                try {
+                    const room = await fetchRoomState(activeRoomCode);
+                    if (room) {
+                        const leavingPlayer = room.players.find(p => p.id === currentUser.uid);
+                        room.players = room.players.filter(p => p.id !== currentUser.uid);
+                        const humanPlayers = room.players.filter(p => !p.isBot);
+
+                        if (humanPlayers.length === 0) {
+                            // 실제 유저가 모두 나가면 방 삭제
+                            if (useOfflineLocalMode) {
+                                delete localRoomsStore[activeRoomCode];
+                            } else {
+                                await deleteDoc(getRoomDocRef(activeRoomCode));
+                            }
+                        } else {
+                            if (room.hostId === currentUser.uid) {
+                                room.hostId = humanPlayers[0].id;
+                                room.hostName = humanPlayers[0].name;
+                            }
+                            if (leavingPlayer) {
+                                room.logs.push({
+                                    type: 'system',
+                                    text: `${leavingPlayer.name}님이 테이블을 떠났습니다.`,
+                                    time: Date.now()
+                                });
+                            }
+                            await saveRoomState(activeRoomCode, room);
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (roomUnsubscribe) {
+                roomUnsubscribe();
+                roomUnsubscribe = null;
+            }
+            activeRoomCode = null;
+            currentRoomData = null;
+
+            document.getElementById('game-view').classList.add('hidden');
+            document.getElementById('lobby-view').classList.remove('hidden');
+        }
+
+        document.getElementById('leave-room-btn').addEventListener('click', leaveRoom);
+
+        // ---------------------------------------------------------
+        // 6. 텍사스 홀덤 핵심 게임 진행 로직 (Host Authority 동기화)
+        // ---------------------------------------------------------
+        function getActiveSeatedPlayers(players) {
+            return [...players].sort((a, b) => a.seat - b.seat);
+        }
+
+        function getNextSeatPlayer(players, fromSeat, filterFn) {
+            const sorted = getActiveSeatedPlayers(players);
+            const total = sorted.length;
+            if (total === 0) return null;
+            let startIdx = sorted.findIndex(p => p.seat > fromSeat);
+            if (startIdx === -1) startIdx = 0;
+
+            for (let i = 0; i < total; i++) {
+                const p = sorted[(startIdx + i) % total];
+                if (filterFn(p)) return p;
+            }
+            return null;
+        }
+
+        // 새 핸드 시작 (딜러 이동, 블라인드 징수, 홀카드 2장 배분)
+        async function startNewHand(code) {
+            const room = await fetchRoomState(code);
+            if (!room) return;
+
+            // 칩이 0인 봇은 자동 리바이 처리해 게임 지속성 유지
+            room.players.forEach(p => {
+                if (p.isBot && p.chips <= 0) {
+                    p.chips = room.startingChips;
+                }
+            });
+
+            const eligiblePlayers = room.players.filter(p => p.chips > 0);
+            if (eligiblePlayers.length < 2) {
+                room.stage = 'waiting';
+                room.turnPlayerId = null;
+                room.logs.push({ type: 'system', text: '게임을 시작하려면 칩을 보유한 플레이어가 2명 이상 필요합니다.', time: Date.now() });
+                await saveRoomState(code, room);
+                return;
+            }
+
+            const deck = createShuffledDeck();
+            const dealerPlayer = getNextSeatPlayer(eligiblePlayers, room.dealerSeat, () => true);
+            room.dealerSeat = dealerPlayer.seat;
+
+            // 플레이어 상태 초기화
+            room.players.forEach(p => {
+                p.bet = 0;
+                p.totalHandBet = 0;
+                p.lastAction = '';
+                p.winners = [];
+                if (p.chips > 0) {
+                    p.cards = [deck.pop(), deck.pop()];
+                    p.folded = false;
+                    p.allIn = false;
+                    p.acted = false;
+                } else {
+                    p.cards = [];
+                    p.folded = true;
+                    p.allIn = false;
+                    p.acted = true;
+                }
+            });
+
+            // SB / BB 결정 (헤즈업 2인일 때는 딜러가 SB)
+            let sbPlayer, bbPlayer;
+            if (eligiblePlayers.length === 2) {
+                sbPlayer = dealerPlayer;
+                bbPlayer = getNextSeatPlayer(eligiblePlayers, sbPlayer.seat, () => true);
+            } else {
+                sbPlayer = getNextSeatPlayer(eligiblePlayers, room.dealerSeat, () => true);
+                bbPlayer = getNextSeatPlayer(eligiblePlayers, sbPlayer.seat, () => true);
+            }
+
+            const sbAmount = Math.min(sbPlayer.chips, room.smallBlind);
+            sbPlayer.chips -= sbAmount;
+            sbPlayer.bet = sbAmount;
+            sbPlayer.totalHandBet = sbAmount;
+            sbPlayer.lastAction = `SB ${sbAmount}`;
+            if (sbPlayer.chips === 0) sbPlayer.allIn = true;
+
+            const bbAmount = Math.min(bbPlayer.chips, room.bigBlind);
+            bbPlayer.chips -= bbAmount;
+            bbPlayer.bet = bbAmount;
+            bbPlayer.totalHandBet = bbAmount;
+            bbPlayer.lastAction = `BB ${bbAmount}`;
+            if (bbPlayer.chips === 0) bbPlayer.allIn = true;
+
+            room.pot = sbAmount + bbAmount;
+            room.currentBet = bbAmount;
+            room.minRaise = room.bigBlind;
+            room.stage = 'preflop';
+            room.deck = deck;
+            room.communityCards = [];
+            room.winners = [];
+            room.nextRoundAt = 0;
+
+            // 프리플랍 첫 턴은 BB 다음 플레이어
+            const firstActor = getNextSeatPlayer(room.players, bbPlayer.seat, p => !p.folded && !p.allIn);
+            room.turnPlayerId = firstActor ? firstActor.id : null;
+
+            room.logs.push({
+                type: 'system',
+                text: `--- 새 핸드 시작 (딜러: ${dealerPlayer.name}) ---`,
+                time: Date.now()
+            });
+            if (room.logs.length > 50) room.logs = room.logs.slice(-50);
+
+            // 모두 올인 상태라면 즉시 쇼다운까지 진행
+            if (!room.turnPlayerId) {
+                advanceStreetOrShowdown(room);
+            }
+
+            await saveRoomState(code, room);
+        }
+
+        // 플레이어 베팅 액션 처리 (fold, check, call, raise)
+        async function processPlayerAction(playerId, actionType, raiseTargetAmount = 0) {
+            if (!activeRoomCode) return;
+            const room = await fetchRoomState(activeRoomCode);
+            if (!room || room.turnPlayerId !== playerId) return;
+
+            const player = room.players.find(p => p.id === playerId);
+            if (!player || player.folded || player.allIn) return;
+
+            const toCall = Math.max(0, room.currentBet - player.bet);
+
+            if (actionType === 'fold') {
+                player.folded = true;
+                player.acted = true;
+                player.lastAction = 'FOLD';
+                room.logs.push({ type: 'action', text: `${player.name}님이 폴드(Fold)했습니다.`, time: Date.now() });
+            } else if (actionType === 'check') {
+                if (toCall > 0) return;
+                player.acted = true;
+                player.lastAction = 'CHECK';
+                room.logs.push({ type: 'action', text: `${player.name}님이 체크(Check)했습니다.`, time: Date.now() });
+            } else if (actionType === 'call') {
+                const callAmt = Math.min(player.chips, toCall);
+                player.chips -= callAmt;
+                player.bet += callAmt;
+                player.totalHandBet += callAmt;
+                room.pot += callAmt;
+                player.acted = true;
+                if (player.chips === 0) {
+                    player.allIn = true;
+                    player.lastAction = `ALL-IN (${player.bet})`;
+                    room.logs.push({ type: 'action', text: `${player.name}님이 올인 콜(${callAmt})했습니다!`, time: Date.now() });
+                } else {
+                    player.lastAction = callAmt === 0 ? 'CHECK' : `CALL ${callAmt}`;
+                    room.logs.push({ type: 'action', text: `${player.name}님이 ${callAmt === 0 ? '체크' : `콜(${callAmt})`}했습니다.`, time: Date.now() });
+                }
+            } else if (actionType === 'raise') {
+                const maxTotalBet = player.bet + player.chips;
+                const finalBet = Math.min(maxTotalBet, Math.max(room.currentBet + room.minRaise, raiseTargetAmount));
+                const addedChips = finalBet - player.bet;
+                if (addedChips <= 0) return;
+
+                const raiseDiff = finalBet - room.currentBet;
+                if (raiseDiff > room.minRaise) room.minRaise = raiseDiff;
+
+                player.chips -= addedChips;
+                player.bet = finalBet;
+                player.totalHandBet += addedChips;
+                room.pot += addedChips;
+                room.currentBet = finalBet;
+                player.acted = true;
+
+                // 레이즈 발생 시 다른 활성 플레이어들의 acted 플래그 초기화
+                room.players.forEach(p => {
+                    if (p.id !== player.id && !p.folded && !p.allIn) {
+                        p.acted = false;
+                    }
+                });
+
+                if (player.chips === 0) {
+                    player.allIn = true;
+                    player.lastAction = `ALL-IN ${finalBet}`;
+                    room.logs.push({ type: 'action', text: `${player.name}님이 ${finalBet} 칩으로 올인(ALL-IN)했습니다!`, time: Date.now() });
+                } else {
+                    player.lastAction = `RAISE ${finalBet}`;
+                    room.logs.push({ type: 'action', text: `${player.name}님이 ${finalBet} 칩으로 레이즈했습니다.`, time: Date.now() });
+                }
+            }
+
+            if (room.logs.length > 50) room.logs = room.logs.slice(-50);
+
+            // 1명 빼고 전원 폴드했는지 확인
+            const remainingPlayers = room.players.filter(p => !p.folded);
+            if (remainingPlayers.length === 1) {
+                resolveSingleWinner(room, remainingPlayers[0]);
+                await saveRoomState(activeRoomCode, room);
+                return;
+            }
+
+            // 현재 베팅 라운드 종료 여부 확인
+            const activeCanAct = remainingPlayers.filter(p => !p.allIn);
+            const allActedAndMatched = activeCanAct.every(p => p.acted && p.bet === room.currentBet);
+
+            if (activeCanAct.length === 0 || allActedAndMatched) {
+                advanceStreetOrShowdown(room);
+            } else {
+                const nextActor = getNextSeatPlayer(room.players, player.seat, p => !p.folded && !p.allIn && (!p.acted || p.bet < room.currentBet));
+                room.turnPlayerId = nextActor ? nextActor.id : null;
+                if (!room.turnPlayerId) advanceStreetOrShowdown(room);
+            }
+
+            await saveRoomState(activeRoomCode, room);
+        }
+
+        // 다음 스트리트(Flop -> Turn -> River) 또는 Showdown 진행
+        function advanceStreetOrShowdown(room) {
+            // 베팅 라운드 초기화
+            room.players.forEach(p => {
+                p.bet = 0;
+                p.acted = false;
+                if (!p.folded && !p.allIn) p.lastAction = '';
+            });
+            room.currentBet = 0;
+            room.minRaise = room.bigBlind;
+
+            const activeCanAct = room.players.filter(p => !p.folded && !p.allIn);
+
+            // 모두 올인 상태이면 리버까지 한 번에 오픈 후 쇼다운
+            if (activeCanAct.length <= 1) {
+                while (room.communityCards.length < 5 && room.deck.length > 0) {
+                    room.communityCards.push(room.deck.pop());
+                }
+                resolveShowdown(room);
+                return;
+            }
+
+            if (room.stage === 'preflop') {
+                room.stage = 'flop';
+                room.communityCards.push(room.deck.pop(), room.deck.pop(), room.deck.pop());
+            } else if (room.stage === 'flop') {
+                room.stage = 'turn';
+                room.communityCards.push(room.deck.pop());
+            } else if (room.stage === 'turn') {
+                room.stage = 'river';
+                room.communityCards.push(room.deck.pop());
+            } else if (room.stage === 'river') {
+                resolveShowdown(room);
+                return;
+            }
+
+            // 포스트플랍 첫 액션은 딜러 왼쪽 첫 활성 플레이어
+            const nextActor = getNextSeatPlayer(room.players, room.dealerSeat, p => !p.folded && !p.allIn);
+            room.turnPlayerId = nextActor ? nextActor.id : null;
+        }
+
+        // 전원 폴드로 인한 단독 승리 처리
+        function resolveSingleWinner(room, winner) {
+            winner.chips += room.pot;
+            room.stage = 'showdown';
+            room.turnPlayerId = null;
+            room.winners = [{
+                playerId: winner.id,
+                name: winner.name,
+                amount: room.pot,
+                handName: '기권승 (Opponents Folded)',
+                winningCardCodes: []
+            }];
+            room.logs.push({
+                type: 'win',
+                text: `🏆 ${winner.name}님이 기권승으로 팟 ${room.pot.toLocaleString()} 칩을 획득했습니다!`,
+                time: Date.now()
+            });
+            room.pot = 0;
+            room.nextRoundAt = Date.now() + 3500;
+        }
+
+        // 쇼다운 족보 비교 및 팟 분배
+        function resolveShowdown(room) {
+            room.stage = 'showdown';
+            room.turnPlayerId = null;
+
+            const contenders = room.players.filter(p => !p.folded);
+            const evaluated = contenders.map(p => {
+                const res = evaluateBestHand([...p.cards, ...room.communityCards]);
+                return { player: p, evalRes: res };
+            });
+
+            evaluated.sort((a, b) => b.evalRes.score - a.evalRes.score);
+            const topScore = evaluated[0].evalRes.score;
+            const winners = evaluated.filter(e => e.evalRes.score === topScore);
+
+            const splitAmount = Math.floor(room.pot / winners.length);
+            const remainder = room.pot % winners.length;
+
+            room.winners = winners.map((w, idx) => {
+                const winChips = splitAmount + (idx === 0 ? remainder : 0);
+                w.player.chips += winChips;
+                return {
+                    playerId: w.player.id,
+                    name: w.player.name,
+                    amount: winChips,
+                    handName: w.evalRes.name,
+                    winningCardCodes: w.evalRes.bestCards.map(c => c.code)
+                };
+            });
+
+            const winnerNames = room.winners.map(w => `${w.name}(${w.handName})`).join(', ');
+            room.logs.push({
+                type: 'win',
+                text: `🏆 쇼다운 승리: ${winnerNames} — 팟 ${room.pot.toLocaleString()} 칩 획득!`,
+                time: Date.now()
+            });
+            if (room.logs.length > 50) room.logs = room.logs.slice(-50);
+
+            room.pot = 0;
+            room.nextRoundAt = Date.now() + 4500; // 쇼다운 카드 확인 시간 포함 약 4.5초 후 다음 판
+        }
+
+        // ---------------------------------------------------------
+        // 7. 스마트 AI 봇 의사결정 엔진 (Host 클라이언트에서 실행)
+        // ---------------------------------------------------------
+        function scheduleBotTurnIfNeeded(room) {
+            clearTimeout(botTimer);
+            if (!room || !currentUser || room.hostId !== currentUser.uid) return;
+            if (!room.turnPlayerId || room.stage === 'waiting' || room.stage === 'showdown') return;
+
+            const turnPlayer = room.players.find(p => p.id === room.turnPlayerId);
+            if (!turnPlayer || !turnPlayer.isBot) return;
+
+            botTimer = setTimeout(() => {
+                executeBotDecision(room, turnPlayer);
+            }, 950 + Math.random() * 650);
+        }
+
+        function executeBotDecision(room, bot) {
+            const toCall = Math.max(0, room.currentBet - bot.bet);
+            const evalRes = evaluateBestHand([...bot.cards, ...room.communityCards]);
+            const rand = Math.random();
+
+            // 프리플랍 핸드 강도 평가
+            let strength = 0.35;
+            if (room.stage === 'preflop') {
+                const r1 = bot.cards[0].r;
+                const r2 = bot.cards[1].r;
+                const suited = bot.cards[0].s === bot.cards[1].s;
+                if (r1 === r2) strength = 0.65 + (r1 / 40);
+                else if (r1 >= 12 && r2 >= 12) strength = 0.72;
+                else if (r1 === 14 || r2 === 14) strength = suited ? 0.62 : 0.54;
+                else if (suited && Math.abs(r1 - r2) <= 2) strength = 0.5;
+                else strength = (r1 + r2) / 36;
+            } else {
+                // 포스트플랍 족보 기반 강도
+                strength = 0.3 + (evalRes.category * 0.16);
+            }
+
+            // 약간의 블러핑 요소 추가
+            if (rand < 0.12) strength += 0.25;
+
+            if (toCall === 0) {
+                if (strength > 0.68 && bot.chips > room.bigBlind * 2 && rand > 0.35) {
+                    const raiseAmt = Math.min(bot.bet + bot.chips, Math.max(room.bigBlind * 2, Math.floor(room.pot * 0.6)));
+                    processPlayerAction(bot.id, 'raise', raiseAmt);
+                } else {
+                    processPlayerAction(bot.id, 'check');
+                }
+            } else {
+                const potOdds = toCall / (room.pot + toCall);
+                if (strength < potOdds && toCall > room.bigBlind && rand > 0.2) {
+                    processPlayerAction(bot.id, 'fold');
+                } else if (strength > 0.78 && bot.chips > toCall + room.minRaise && rand > 0.45) {
+                    const raiseAmt = Math.min(bot.bet + bot.chips, room.currentBet + Math.max(room.minRaise, Math.floor(room.pot * 0.7)));
+                    processPlayerAction(bot.id, 'raise', raiseAmt);
+                } else {
+                    processPlayerAction(bot.id, 'call');
+                }
+            }
+        }
+
+        // ---------------------------------------------------------
+        // 8. UI 렌더링 및 상태 동기화 업데이트
+        // ---------------------------------------------------------
+        function onRoomUpdated(room) {
+            if (!room) return;
+            const prevStage = currentRoomData ? currentRoomData.stage : null;
+            const prevCommLen = currentRoomData ? currentRoomData.communityCards.length : 0;
+            currentRoomData = room;
+
+            // 효과음 트리거
+            if (prevStage !== room.stage && room.stage === 'preflop') sfx.play('card');
+            if (room.communityCards.length > prevCommLen) sfx.play('card');
+            if (prevStage !== 'showdown' && room.stage === 'showdown') sfx.play('win');
+
+            if (room.turnPlayerId === currentUser.uid && lastTurnId !== currentUser.uid) {
+                sfx.play('turn');
+            }
+            lastTurnId = room.turnPlayerId;
+
+            // 상단 바 업데이트
+            document.getElementById('header-blinds').textContent = `${room.smallBlind} / ${room.bigBlind}`;
+            document.getElementById('pot-amount').textContent = room.pot.toLocaleString();
+
+            const stageLabels = {
+                waiting: 'WAITING FOR PLAYERS',
+                preflop: 'PRE-FLOP',
+                flop: 'FLOP',
+                turn: 'TURN',
+                river: 'RIVER',
+                showdown: 'SHOWDOWN'
+            };
+            document.getElementById('stage-badge').textContent = stageLabels[room.stage] || room.stage.toUpperCase();
+
+            // 호스트 전용 AI 봇 추가 버튼 표시
+            const isHost = room.hostId === currentUser.uid;
+            const addBotBtn = document.getElementById('add-bot-btn');
+            if (isHost && room.players.length < 6) {
+                addBotBtn.classList.remove('hidden');
+            } else {
+                addBotBtn.classList.add('hidden');
+            }
+
+            // 파산 시 칩 리바이 버튼 표시
+            const me = room.players.find(p => p.id === currentUser.uid);
+            const rebuyBtn = document.getElementById('rebuy-btn');
+            if (me && me.chips === 0 && (room.stage === 'waiting' || room.stage === 'showdown')) {
+                rebuyBtn.classList.remove('hidden');
+            } else {
+                rebuyBtn.classList.add('hidden');
+            }
+
+            // 커뮤니티 카드 렌더링
+            renderCommunityCards(room);
+
+            // 6개 좌석 렌더링 (나를 항상 하단 Seat 0에 배치)
+            renderSeats(room);
+
+            // 내 현재 핸드 족보 표시
+            renderMyHandRank(room, me);
+
+            // 중앙 배너 (게임 시작 버튼 또는 승자 & 다음 라운드 카운트다운)
+            renderCenterBanner(room, isHost);
+
+            // 하단 베팅 액션 컨트롤 바 업데이트
+            renderActionControls(room, me);
+
+            // 채팅 및 시스템 로그 업데이트
+            renderChatLogs(room);
+
+            // 다음 라운드 자동 시작 타이머 관리 (호스트 실행)
+            clearTimeout(nextRoundTimer);
+            if (isHost && room.stage === 'showdown' && room.nextRoundAt > 0) {
+                const delay = Math.max(500, room.nextRoundAt - Date.now());
+                nextRoundTimer = setTimeout(() => {
+                    startNewHand(room.code);
+                }, delay);
+            }
+
+            // AI 봇 턴 스케줄링
+            scheduleBotTurnIfNeeded(room);
+        }
+
+        function createCardHTML(card, isHidden = false, isWinning = false, sizeClass = 'w-10 h-14 sm:w-14 sm:h-20') {
+            if (isHidden || !card) {
+                return `<div class="playing-card card-back ${sizeClass} shrink-0"></div>`;
+            }
+            const isRed = card.s === 'h' || card.s === 'd';
+            const colorClass = isRed ? 'text-rose-600' : 'text-slate-900';
+            const winClass = isWinning ? 'winning-card' : '';
+            return `
+                <div class="playing-card ${sizeClass} ${winClass} animate-deal flex flex-col justify-between p-1 sm:p-1.5 shrink-0 select-none">
+                    <div class="flex flex-col items-start leading-none ${colorClass}">
+                        <span class="font-extrabold text-[11px] sm:text-sm">${RANK_LABELS[card.r]}</span>
+                        <span class="text-[10px] sm:text-xs">${SUIT_SYMBOLS[card.s]}</span>
+                    </div>
+                    <div class="self-end text-sm sm:text-xl leading-none ${colorClass} opacity-90">
+                        ${SUIT_SYMBOLS[card.s]}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCommunityCards(room) {
+            const container = document.getElementById('community-cards');
+            const winningCodes = new Set();
+            if (room.stage === 'showdown' && room.winners) {
+                room.winners.forEach(w => (w.winningCardCodes || []).forEach(c => winningCodes.add(c)));
+            }
+
+            let html = '';
+            for (let i = 0; i < 5; i++) {
+                const card = room.communityCards[i];
+                if (card) {
+                    html += createCardHTML(card, false, winningCodes.has(card.code));
+                } else {
+                    html += `<div class="w-10 h-14 sm:w-14 sm:h-20 rounded-lg border border-white/10 bg-black/20 shrink-0"></div>`;
+                }
+            }
+            container.innerHTML = html;
+        }
+
+        function renderSeats(room) {
+            const me = room.players.find(p => p.id === currentUser.uid);
+            const mySeat = me ? me.seat : 0;
+
+            const winningPlayerIds = new Set((room.winners || []).map(w => w.playerId));
+            const winningCardCodes = new Set();
+            if (room.stage === 'showdown' && room.winners) {
+                room.winners.forEach(w => (w.winningCardCodes || []).forEach(c => winningCardCodes.add(c)));
+            }
+
+            // 6개 슬롯 초기화
+            for (let visualIdx = 0; visualIdx < 6; visualIdx++) {
+                const slotEl = document.getElementById(`seat-${visualIdx}`);
+                const targetSeat = (mySeat + visualIdx) % 6;
+                const player = room.players.find(p => p.seat === targetSeat);
+
+                if (!player) {
+                    slotEl.innerHTML = `
+                        <div class="w-20 sm:w-28 py-2 px-2 rounded-2xl border border-dashed border-slate-700/60 bg-slate-950/40 text-center opacity-50">
+                            <div class="text-[10px] sm:text-xs text-slate-500 font-semibold">빈 좌석</div>
+                        </div>
+                    `;
+                    continue;
+                }
+
+                const isMe = player.id === currentUser.uid;
+                const isTurn = room.turnPlayerId === player.id;
+                const isDealer = room.dealerSeat === player.seat && room.stage !== 'waiting';
+                const isWinner = room.stage === 'showdown' && winningPlayerIds.has(player.id);
+                const showCardsFaceUp = isMe || (room.stage === 'showdown' && !player.folded && room.players.filter(p => !p.folded).length > 1);
+
+                // 홀카드 2장 HTML
+                let cardsHtml = '';
+                if (player.cards && player.cards.length === 2 && !player.folded) {
+                    const cardSize = isMe ? 'w-11 h-16 sm:w-14 sm:h-20' : 'w-8 h-11 sm:w-11 sm:h-15';
+                    cardsHtml = `
+                        <div class="flex items-center justify-center -space-x-2 sm:-space-x-2.5 mb-1">
+                            ${createCardHTML(player.cards[0], !showCardsFaceUp, isWinner && winningCardCodes.has(player.cards[0].code), cardSize)}
+                            ${createCardHTML(player.cards[1], !showCardsFaceUp, isWinner && winningCardCodes.has(player.cards[1].code), cardSize)}
+                        </div>
+                    `;
+                }
+
+                // 이모지 리액션 팝업 (최근 2.5초 이내)
+                let emojiHtml = '';
+                if (player.emoji && (Date.now() - (player.emojiTime || 0) < 2500)) {
+                    emojiHtml = `<div class="absolute -top-8 left-1/2 -translate-x-1/2 text-2xl sm:text-3xl animate-emoji-pop pointer-events-none z-40">${player.emoji}</div>`;
+                }
+
+                // 현재 라운드 베팅 칩 배지
+                let betBadgeHtml = '';
+                if (player.bet > 0) {
+                    betBadgeHtml = `
+                        <div class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-950/90 border border-amber-500/40 text-[10px] sm:text-xs font-mono-num font-bold text-amber-300 shadow">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+                            ${player.bet.toLocaleString()}
+                        </div>
+                    `;
+                }
+
+                const boxBorder = isWinner
+                    ? 'border-amber-400 bg-amber-950/80 shadow-lg shadow-amber-500/30'
+                    : isTurn
+                        ? 'border-amber-400 bg-slate-900/95 active-turn-ring'
+                        : isMe
+                            ? 'border-emerald-500/60 bg-slate-900/95'
+                            : 'border-slate-700/90 bg-slate-900/90';
+
+                slotEl.innerHTML = `
+                    <div class="relative flex flex-col items-center ${player.folded ? 'opacity-45 grayscale' : ''} transition-all">
+                        ${emojiHtml}
+                        ${cardsHtml}
+                        <div class="relative min-w-[92px] sm:min-w-[124px] px-2.5 py-1.5 rounded-xl border ${boxBorder} shadow-xl text-center backdrop-blur-md">
+                            ${isDealer ? `<div class="absolute -top-2.5 -left-2 w-5 h-5 rounded-full bg-white text-slate-950 font-black text-[10px] flex items-center justify-center shadow border border-slate-300">D</div>` : ''}
+                            <div class="text-[11px] sm:text-xs font-bold text-white truncate max-w-[95px] sm:max-w-[115px] mx-auto">
+                                ${escapeHtml(player.name)}
+                            </div>
+                            <div class="font-mono-num text-xs sm:text-sm font-extrabold text-amber-400">
+                                ${player.chips.toLocaleString()}
+                            </div>
+                            ${player.lastAction ? `<div class="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-emerald-300 mt-0.5">${escapeHtml(player.lastAction)}</div>` : ''}
+                        </div>
+                        ${betBadgeHtml}
+                    </div>
+                `;
+            }
+        }
+
+        function renderMyHandRank(room, me) {
+            const rankTextEl = document.getElementById('my-hand-rank-text');
+            if (!me || me.folded || !me.cards || me.cards.length < 2 || room.stage === 'waiting') {
+                rankTextEl.textContent = room.stage === 'waiting' ? '게임 대기 중' : '폴드 / 관전 중';
+                return;
+            }
+            const evalRes = evaluateBestHand([...me.cards, ...room.communityCards]);
+            rankTextEl.textContent = evalRes.name;
+        }
+
+        function renderCenterBanner(room, isHost) {
+            const startBtn = document.getElementById('start-game-btn');
+            const winnerBanner = document.getElementById('winner-banner');
+
+            if (room.stage === 'waiting') {
+                winnerBanner.classList.add('hidden');
+                if (isHost && room.players.length >= 2) {
+                    startBtn.classList.remove('hidden');
+                } else {
+                    startBtn.classList.add('hidden');
+                }
+            } else if (room.stage === 'showdown' && room.winners && room.winners.length > 0) {
+                startBtn.classList.add('hidden');
+                const w = room.winners[0];
+                const secLeft = Math.max(1, Math.ceil((room.nextRoundAt - Date.now()) / 1000));
+                winnerBanner.innerHTML = `<i class="fa-solid fa-trophy text-amber-400 mr-1.5"></i> ${escapeHtml(w.name)} 승리! (${escapeHtml(w.handName)}) · <span class="text-slate-300 font-normal">${secLeft}초 후 다음 판</span>`;
+                winnerBanner.classList.remove('hidden');
+            } else {
+                startBtn.classList.add('hidden');
+                winnerBanner.classList.add('hidden');
+            }
+        }
+
+        function renderActionControls(room, me) {
+            const activeBar = document.getElementById('active-bet-controls');
+            const waitingBar = document.getElementById('waiting-turn-bar');
+            const waitingText = document.getElementById('waiting-turn-text');
+
+            if (!me || room.turnPlayerId !== me.id || room.stage === 'waiting' || room.stage === 'showdown') {
+                activeBar.classList.add('hidden');
+                activeBar.classList.remove('flex');
+                waitingBar.classList.remove('hidden');
+
+                if (room.stage === 'waiting') {
+                    waitingText.textContent = room.players.length < 2
+                        ? '다른 플레이어나 AI 봇이 참가하면 게임을 시작할 수 있습니다.'
+                        : '방장이 [게임 시작하기]를 누르면 시작됩니다.';
+                } else if (room.stage === 'showdown') {
+                    waitingText.textContent = '라운드 종료! 곧 다음 핸드가 자동으로 시작됩니다...';
+                } else {
+                    const turnP = room.players.find(p => p.id === room.turnPlayerId);
+                    waitingText.textContent = turnP ? `${turnP.name}님의 결정을 기다리는 중...` : '다음 라운드 준비 중...';
+                }
+                return;
+            }
+
+            // 내 턴 활성화
+            waitingBar.classList.add('hidden');
+            activeBar.classList.remove('hidden');
+            activeBar.classList.add('flex');
+
+            const toCall = Math.max(0, room.currentBet - me.bet);
+            const callLabel = document.getElementById('btn-call-label');
+            const callSub = document.getElementById('btn-call-sub');
+
+            if (toCall === 0) {
+                callLabel.textContent = 'CHECK';
+                callSub.textContent = '무료 패스';
+            } else if (toCall >= me.chips) {
+                callLabel.textContent = 'ALL-IN CALL';
+                callSub.textContent = me.chips.toLocaleString();
+            } else {
+                callLabel.textContent = 'CALL';
+                callSub.textContent = toCall.toLocaleString();
+            }
+
+            // 레이즈 슬라이더 범위 계산
+            const maxTotalBet = me.bet + me.chips;
+            const minTotalRaise = Math.min(maxTotalBet, room.currentBet + room.minRaise);
+            const raisePanel = document.getElementById('raise-panel');
+            const btnRaise = document.getElementById('btn-raise');
+
+            if (me.chips <= toCall) {
+                // 콜만 해도 올인인 경우 추가 레이즈 불가
+                raisePanel.classList.add('hidden');
+                btnRaise.disabled = true;
+                btnRaise.classList.add('opacity-40', 'cursor-not-allowed');
+            } else {
+                raisePanel.classList.remove('hidden');
+                btnRaise.disabled = false;
+                btnRaise.classList.remove('opacity-40', 'cursor-not-allowed');
+
+                const slider = document.getElementById('raise-slider');
+                slider.min = minTotalRaise;
+                slider.max = maxTotalBet;
+                slider.step = Math.max(1, room.smallBlind);
+                slider.value = minTotalRaise;
+                updateRaiseDisplay(minTotalRaise, maxTotalBet);
+            }
+        }
+
+        function updateRaiseDisplay(val, maxVal) {
+            const num = Number(val);
+            document.getElementById('raise-amount-display').textContent = num.toLocaleString();
+            document.getElementById('btn-raise-label').textContent = num >= maxVal ? 'ALL-IN' : 'RAISE TO';
+            document.getElementById('btn-raise-sub').textContent = num.toLocaleString();
+        }
+
+        // 베팅 컨트롤 이벤트 리스너
+        document.getElementById('raise-slider').addEventListener('input', (e) => {
+            updateRaiseDisplay(e.target.value, Number(e.target.max));
+        });
+
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!currentRoomData) return;
+                const slider = document.getElementById('raise-slider');
+                const min = Number(slider.min);
+                const max = Number(slider.max);
+                const pot = currentRoomData.pot;
+                const preset = btn.dataset.preset;
+
+                let target = min;
+                if (preset === 'min') target = min;
+                else if (preset === 'half') target = Math.max(min, Math.min(max, currentRoomData.currentBet + Math.floor(pot * 0.5)));
+                else if (preset === 'pot') target = Math.max(min, Math.min(max, currentRoomData.currentBet + pot));
+                else if (preset === 'allin') target = max;
+
+                slider.value = target;
+                updateRaiseDisplay(target, max);
+            });
+        });
+
+        document.getElementById('btn-fold').addEventListener('click', () => {
+            sfx.play('fold');
+            processPlayerAction(currentUser.uid, 'fold');
+        });
+
+        document.getElementById('btn-call').addEventListener('click', () => {
+            sfx.play('chip');
+            processPlayerAction(currentUser.uid, 'call');
+        });
+
+        document.getElementById('btn-raise').addEventListener('click', () => {
+            const amt = Number(document.getElementById('raise-slider').value);
+            sfx.play('chip');
+            processPlayerAction(currentUser.uid, 'raise', amt);
+        });
+
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+            if (activeRoomCode) startNewHand(activeRoomCode);
+        });
+
+        // AI 봇 추가 버튼 (테이블 내)
+        document.getElementById('add-bot-btn').addEventListener('click', async () => {
+            if (!activeRoomCode) return;
+            const room = await fetchRoomState(activeRoomCode);
+            if (!room || room.players.length >= 6) return;
+
+            const occupiedSeats = new Set(room.players.map(p => p.seat));
+            let freeSeat = 0;
+            while (occupiedSeats.has(freeSeat) && freeSeat < 6) freeSeat++;
+
+            const usedNames = new Set(room.players.map(p => p.name));
+            const botName = BOT_NAMES.find(n => !usedNames.has(`🤖 ${n}`)) || `봇${freeSeat}`;
+            const isMidHand = room.stage !== 'waiting' && room.stage !== 'showdown';
+
+            room.players.push({
+                id: `bot_${Date.now()}_${freeSeat}`,
+                name: `🤖 ${botName}`,
+                seat: freeSeat,
+                chips: room.startingChips,
+                bet: 0,
+                totalHandBet: 0,
+                cards: [],
+                folded: isMidHand,
+                allIn: false,
+                acted: isMidHand,
+                isBot: true,
+                lastAction: isMidHand ? '다음 판 대기' : '',
+                emoji: null,
+                emojiTime: 0
+            });
+
+            room.logs.push({ type: 'system', text: `🤖 ${botName} 봇이 테이블에 합류했습니다.`, time: Date.now() });
+            await saveRoomState(activeRoomCode, room);
+        });
+
+        // 칩 리바이 버튼
+        document.getElementById('rebuy-btn').addEventListener('click', async () => {
+            if (!activeRoomCode) return;
+            const room = await fetchRoomState(activeRoomCode);
+            if (!room) return;
+            const me = room.players.find(p => p.id === currentUser.uid);
+            if (me && me.chips === 0) {
+                me.chips = room.startingChips;
+                room.logs.push({ type: 'system', text: `${me.name}님이 ${room.startingChips.toLocaleString()} 칩을 리바이했습니다.`, time: Date.now() });
+                await saveRoomState(activeRoomCode, room);
+                sfx.play('chip');
+                showToast('칩 리바이가 완료되었습니다!', 'success');
+            }
+        });
+
+        // 방 코드 복사 (execCommand 사용)
+        document.getElementById('copy-code-btn').addEventListener('click', () => {
+            if (!activeRoomCode) return;
+            const tempInput = document.createElement('input');
+            tempInput.value = activeRoomCode;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast(`방 코드 #${activeRoomCode}가 클립보드에 복사되었습니다!`, 'success');
+        });
+
+        // 효과음 토글
+        document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            const icon = document.getElementById('sound-icon');
+            icon.className = sfx.enabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-slate-500';
+            showToast(sfx.enabled ? '효과음이 켜졌습니다.' : '효과음이 꺼졌습니다.', 'info');
+        });
+
+        // ---------------------------------------------------------
+        // 9. 실시간 채팅 & 빠른 이모지 리액션
+        // ---------------------------------------------------------
+        function renderChatLogs(room) {
+            const container = document.getElementById('chat-messages');
+            const logs = room.logs || [];
+            if (logs.length === lastLogCount) return;
+            lastLogCount = logs.length;
+
+            container.innerHTML = logs.map(item => {
+                if (item.type === 'chat') {
+                    return `
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1.5">
+                            <span class="font-bold text-amber-400 mr-1.5">${escapeHtml(item.sender)}:</span>
+                            <span class="text-slate-200 break-words">${escapeHtml(item.text)}</span>
+                        </div>
+                    `;
+                } else if (item.type === 'win') {
+                    return `<div class="text-amber-300 font-bold bg-amber-950/40 border border-amber-500/30 rounded-lg px-2.5 py-1.5">${escapeHtml(item.text)}</div>`;
+                } else if (item.type === 'action') {
+                    return `<div class="text-slate-300 px-1 py-0.5"><i class="fa-solid fa-angle-right text-emerald-500 mr-1"></i>${escapeHtml(item.text)}</div>`;
+                } else {
+                    return `<div class="text-slate-500 italic px-1 py-0.5">${escapeHtml(item.text)}</div>`;
+                }
+            }).join('');
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        document.getElementById('chat-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text || !activeRoomCode) return;
+            input.value = '';
+
+            const room = await fetchRoomState(activeRoomCode);
+            if (!room) return;
+            const me = room.players.find(p => p.id === currentUser.uid);
+            room.logs.push({
+                type: 'chat',
+                sender: me ? me.name : '익명',
+                text,
+                time: Date.now()
+            });
+            if (room.logs.length > 50) room.logs = room.logs.slice(-50);
+            await saveRoomState(activeRoomCode, room);
+        });
+
+        // 빠른 이모지 팝업 전송
+        document.querySelectorAll('.emoji-react-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!activeRoomCode) return;
+                const emoji = btn.dataset.emoji;
+                const room = await fetchRoomState(activeRoomCode);
+                if (!room) return;
+                const me = room.players.find(p => p.id === currentUser.uid);
+                if (me) {
+                    me.emoji = emoji;
+                    me.emojiTime = Date.now();
+                    await saveRoomState(activeRoomCode, room);
+                }
+            });
+        });
+
+        // 모바일 채팅 드로어 토글
+        const chatDrawer = document.getElementById('chat-drawer');
+        document.getElementById('chat-toggle-btn').addEventListener('click', () => {
+            if (chatDrawer.classList.contains('hidden')) {
+                chatDrawer.classList.remove('hidden');
+                chatDrawer.classList.add('flex', 'fixed', 'inset-y-0', 'right-0', 'z-50');
+            } else {
+                chatDrawer.classList.add('hidden');
+                chatDrawer.classList.remove('flex', 'fixed', 'inset-y-0', 'right-0', 'z-50');
+            }
+        });
+        document.getElementById('close-chat-mobile').addEventListener('click', () => {
+            chatDrawer.classList.add('hidden');
+            chatDrawer.classList.remove('flex', 'fixed', 'inset-y-0', 'right-0', 'z-50');
+        });
+
+        // 쇼다운 카운트다운 초 단위 갱신용 인터벌
+        setInterval(() => {
+            if (currentRoomData && currentRoomData.stage === 'showdown' && currentRoomData.winners?.length > 0) {
+                renderCenterBanner(currentRoomData, currentRoomData.hostId === currentUser?.uid);
+            }
+        }, 500);
+
+        // 앱 시작
+        window.addEventListener('load', () => {
+            initBackend();
+        });
+    </script>
+</body>
+</html>
